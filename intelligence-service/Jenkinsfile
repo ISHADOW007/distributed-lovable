@@ -1,6 +1,558 @@
+// pipeline {
+//
+//     agent any
+//
+//     options {
+//         timestamps()
+//         disableConcurrentBuilds()
+//
+//         buildDiscarder(
+//             logRotator(
+//                 numToKeepStr: '20',
+//                 artifactNumToKeepStr: '10'
+//             )
+//         )
+//     }
+//
+//     environment {
+//
+//         // Service Information
+//         SERVICE_NAME = "intelligence-service"
+//
+//         // DockerHub Repository
+//         IMAGE_NAME = "satyamgrao007/lovable-intelligence-service"
+//
+//         // Kubernetes Namespace
+//         NAMESPACE = "lovable-core"
+//
+//         // SonarQube Installation Name
+//         SONARQUBE_SERVER = "SonarQube"
+//
+//
+//        GITOPS_CREDENTIALS = "github-creds"
+//
+//         GITOPS_BRANCH = "main"
+//
+//          DEPENDENCY_CHECK = "Dependency-Check"
+//     }
+//
+//     tools {
+//         jdk 'jdk17'
+//     }
+//
+//     stages {
+//
+//         /**************************************************************
+//          * Checkout Source
+//          **************************************************************/
+//         stage('Checkout Source') {
+//             steps {
+//                 checkout scm
+//             }
+//         }
+//
+//         /**************************************************************
+//          * Prepare Maven Wrapper
+//          **************************************************************/
+//         stage('Prepare Maven Wrapper') {
+//             steps {
+//                 sh '''
+//                     chmod +x common-lib/mvnw
+//                     chmod +x intelligence-service/mvnw
+//                 '''
+//             }
+//         }
+//
+//         /**************************************************************
+//          * Verify Build Environment
+//          **************************************************************/
+//         stage('Verify Environment') {
+//             steps {
+//                 sh '''
+//                     echo "========== JAVA =========="
+//                     java -version
+//
+//                     echo ""
+//                     echo "========== MAVEN =========="
+//                     ./intelligence-service/mvnw -version
+//
+//                     echo ""
+//                     echo "========== GIT =========="
+//                     git --version
+//
+//                     echo ""
+//                     echo "========== DOCKER =========="
+//                     docker --version
+//
+//                     echo ""
+//                     echo "========== TRIVY =========="
+//                     trivy --version
+//
+//                     echo ""
+//                     echo "========== DOCKER CONTAINERS =========="
+//                     docker ps
+//                 '''
+//             }
+//         }
+//
+//         /**************************************************************
+//          * Build Common Library
+//          **************************************************************/
+//         stage('Build Common Library') {
+//             steps {
+//                 dir('common-lib') {
+//                     sh '''
+//                         ./mvnw clean install -DskipTests
+//                     '''
+//                 }
+//             }
+//         }
+//
+//         /**************************************************************
+//          * Build Service
+//          **************************************************************/
+//         stage('Build Service') {
+//             steps {
+//                 dir('intelligence-service') {
+//                     sh '''
+//                         ./mvnw clean verify -DskipTests
+//                     '''
+//                 }
+//             }
+//         }
+// //
+// //         stage('Prepare Dependency Check') {
+// //             steps {
+// //                 sh 'mkdir -p dependency-check-report'
+// //             }
+// //         }
+//
+// //         stage('OWASP Dependency Check') {
+// //
+// //             steps {
+// //
+// //                dependencyCheck(
+// //                    odcInstallation: "${DEPENDENCY_CHECK}",
+// //                    additionalArguments: '''
+// //                        --scan intelligence-service \
+// //                        --format XML \
+// //                        --format HTML \
+// //                        --out .
+// //                    '''
+// //                )
+// //
+// //             }
+// //
+// //             post {
+// //
+// //                 always {
+// //
+// //                     dependencyCheckPublisher(
+// //                        pattern: '**/dependency-check-report.xml'
+// //                     )
+// //
+// //                     archiveArtifacts artifacts: 'dependency-check-report/**'
+// //
+// //                 }
+// //
+// //             }
+// //
+// //         }
+//         /**************************************************************
+//          * SonarQube Analysis
+//          **************************************************************/
+//         stage('SonarQube Analysis') {
+//             steps {
+//                 dir('intelligence-service') {
+//
+//                     withSonarQubeEnv("${SONARQUBE_SERVER}") {
+//
+//                         sh '''
+//                             ./mvnw sonar:sonar \
+//                               -Dsonar.projectKey=intelligence-service \
+//                               -Dsonar.projectName=intelligence-service
+//                         '''
+//
+//                     }
+//                 }
+//             }
+//         }
+//
+//         /**************************************************************
+//          * Quality Gate
+//          **************************************************************/
+//        stage('Quality Gate') {
+//            steps {
+//                timeout(time: 5, unit: 'MINUTES') {
+//                    script {
+//                        def qualityGate = waitForQualityGate()
+//
+//                        echo "Quality Gate Status: ${qualityGate.status}"
+//
+//                        if (qualityGate.status != 'OK') {
+//                            currentBuild.result = 'UNSTABLE'
+//                            echo "Quality Gate failed, continuing pipeline..."
+//                        }
+//                    }
+//                }
+//            }
+//        }
+//
+//
+//
+//         /**************************************************************
+//          * Trivy Filesystem Scan
+//          **************************************************************/
+// //         stage('Trivy Filesystem Scan') {
+// //
+// //             steps {
+// //
+// //                 dir('intelligence-service') {
+// //
+// //                     sh '''
+// //                         echo "======================================"
+// //                         echo "Scanning Source Code"
+// //                         echo "======================================"
+// //
+// //                         trivy fs \
+// //                             --scanners vuln,misconfig,secret \
+// //                             --severity HIGH,CRITICAL \
+// //                             --exit-code 1 \
+// //                             .
+// //
+// //                         echo ""
+// //                         echo "Filesystem Scan Passed"
+// //                     '''
+// //
+// //                 }
+// //
+// //             }
+// //
+// //         }
+//
+//          stage('Trivy Filesystem Scan') {
+//
+//              steps {
+//
+//                  dir('intelligence-service') {
+//
+//                      sh '''
+//                          echo "======================================"
+//                          echo "Scanning Source Code"
+//                          echo "======================================"
+//
+//                          trivy fs \
+//                              --scanners vuln,misconfig,secret \
+//                              --severity HIGH,CRITICAL \
+//                              --exit-code 0 \
+//                              .
+//
+//                          echo ""
+//                          echo "Filesystem Scan Completed"
+//                      '''
+//
+//                  }
+//
+//              }
+//
+//          }
+//
+//                 /**************************************************************
+//                  * Build Docker Image (Local)
+//                  **************************************************************/
+//                 stage('Build Docker Image') {
+//
+//                     steps {
+//
+//                         dir('intelligence-service') {
+//
+//                             sh '''
+//                                 echo "======================================"
+//                                 echo "Building Docker Image"
+//                                 echo "======================================"
+//
+//                                 ./mvnw compile jib:dockerBuild \
+//                                   -DskipTests \
+//                                   -Djib.to.image=${IMAGE_NAME}:${BUILD_NUMBER}
+//
+//                                 docker images | grep ${SERVICE_NAME}
+//
+//                                 echo ""
+//                                 echo "Docker Image Built Successfully"
+//                             '''
+//
+//                         }
+//
+//                     }
+//
+//                 }
+//
+//                 /**************************************************************
+//                  * Trivy Docker Image Scan
+//                  **************************************************************/
+// //                 stage('Trivy Docker Image Scan') {
+// //
+// //                     steps {
+// //
+// //                         sh '''
+// //                             echo "======================================"
+// //                             echo "Scanning Docker Image"
+// //                             echo "======================================"
+// //
+// //                             trivy image \
+// //                                 --severity HIGH,CRITICAL \
+// //                                 --exit-code 1 \
+// //                                 ${IMAGE_NAME}:${BUILD_NUMBER}
+// //
+// //                             echo ""
+// //                             echo "Docker Image Scan Passed"
+// //                         '''
+// //
+// //                     }
+// //
+// //                 }
+//
+//                stage('Trivy Docker Image Scan') {
+//
+//                    steps {
+//
+//                        sh '''
+//                            echo "======================================"
+//                            echo "Scanning Docker Image"
+//                            echo "======================================"
+//
+//                            trivy image \
+//                                --timeout 15m \
+//                                --scanners vuln \
+//                                --severity HIGH,CRITICAL \
+//                                --format json \
+//                                --output trivy-image-report.json \
+//                                --exit-code 0 \
+//                                ${IMAGE_NAME}:${BUILD_NUMBER}
+//
+//                            echo ""
+//                            echo "Docker Image Scan Completed"
+//                        '''
+//
+//                    }
+//
+//                    post {
+//                        always {
+//                            archiveArtifacts artifacts: 'trivy-image-report.json'
+//                        }
+//                    }
+//
+//                }
+//
+//                 /**************************************************************
+//                  * Docker Login
+//                  **************************************************************/
+//                 stage('Docker Login') {
+//
+//                     steps {
+//
+//                         withCredentials([
+//                             usernamePassword(
+//                                 credentialsId: 'dockerhub-creds',
+//                                 usernameVariable: 'DOCKER_USERNAME',
+//                                 passwordVariable: 'DOCKER_PASSWORD'
+//                             )
+//                         ]) {
+//
+//                             sh '''
+//                                 echo "$DOCKER_PASSWORD" | docker login \
+//                                     -u "$DOCKER_USERNAME" \
+//                                     --password-stdin
+//                             '''
+//
+//                         }
+//
+//                     }
+//
+//                 }
+//
+//                 /**************************************************************
+//                  * Push Docker Image
+//                  **************************************************************/
+//                stage('Push Docker Image') {
+//
+//                    steps {
+//
+//                        retry(3) {
+//
+//                            sh '''
+//                                echo "======================================"
+//                                echo "Pushing Docker Image"
+//                                echo "======================================"
+//
+//                                echo ""
+//                                echo "Docker Version"
+//                                docker version
+//
+//                                echo ""
+//                                echo "Docker Info"
+//                                docker info
+//
+//                                echo ""
+//                                echo "Local Images"
+//                                docker images | grep lovable-intelligence-service || true
+//
+//                                docker push ${IMAGE_NAME}:${BUILD_NUMBER}
+//
+//                                docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${IMAGE_NAME}:latest
+//
+//                                docker push ${IMAGE_NAME}:latest
+//
+//                                echo ""
+//                                echo "Docker Image Successfully Pushed"
+//                            '''
+//                        }
+//                    }
+//                }
+//
+//
+//                /**************************************************************
+//                 * Update GitOps Repository
+//                 **************************************************************/
+//                stage('Update GitOps Repository') {
+//
+//                    steps {
+//
+//                        withCredentials([
+//                            usernamePassword(
+//                                credentialsId: "${GITOPS_CREDENTIALS}",
+//                                usernameVariable: 'GITHUB_USERNAME',
+//                                passwordVariable: 'GITHUB_TOKEN'
+//                            )
+//                        ]) {
+//
+//                            sh '''
+//                                echo "======================================"
+//                                echo "Updating GitOps Repository"
+//                                echo "======================================"
+//
+//                                rm -rf gitops
+//
+//                                git clone https://${GITHUB_USERNAME}:${GITHUB_TOKEN}@github.com/ISHADOW007/lovable-gitops.git gitops
+//
+//                                cd gitops
+//
+//                                git checkout ${GITOPS_BRANCH}
+//
+//                                echo ""
+//                                echo "Updating image tag..."
+//
+//                                sed -i "s/newTag:.*/newTag: \\"${BUILD_NUMBER}\\"/" backend/intelligence-service/kustomization.yaml
+//
+//                                echo ""
+//                                echo "Updated kustomization.yaml"
+//
+//                                cat backend/intelligence-service/kustomization.yaml
+//
+//                                git config user.email "jenkins@lovable.com"
+//                                git config user.name "Jenkins"
+//
+//                                git add .
+//
+//                                git diff --cached --quiet || git commit -m "Update intelligence-service image to ${BUILD_NUMBER}"
+//
+//                                git push origin ${GITOPS_BRANCH}
+//
+//                                echo ""
+//                                echo "GitOps Repository Updated Successfully"
+//
+//                            '''
+//                        }
+//                    }
+//                }
+//
+//                 /**************************************************************
+//                  * Deploy to Kubernetes
+//                  **************************************************************/
+//
+//                 /*
+//                 stage('Deploy to Kubernetes') {
+//
+//                     steps {
+//
+//                         sh """
+//
+//                             kubectl set image deployment/${SERVICE_NAME} \
+//                                 ${SERVICE_NAME}=${IMAGE_NAME}:${BUILD_NUMBER} \
+//                                 -n ${NAMESPACE}
+//
+//                             kubectl rollout status deployment/${SERVICE_NAME} \
+//                                 -n ${NAMESPACE}
+//
+//                         """
+//
+//                     }
+//
+//                 }
+//                 */
+//
+//             }
+//
+//             post {
+//
+//                 success {
+//
+//                     echo """
+//
+//         ==========================================================
+//
+//                         BUILD SUCCESSFUL
+//
+//         ==========================================================
+//
+//         Service : ${SERVICE_NAME}
+//
+//         Image   : ${IMAGE_NAME}:${BUILD_NUMBER}
+//
+//         ==========================================================
+//
+//         """
+//
+//                 }
+//
+//                 failure {
+//
+//                     echo """
+//
+//         ==========================================================
+//
+//                          BUILD FAILED
+//
+//         ==========================================================
+//
+//         Please check the Jenkins console output.
+//
+//         ==========================================================
+//
+//         """
+//
+//                 }
+//
+//                 always {
+//
+//                     sh '''
+//                         docker logout || true
+//                     '''
+//
+//                     deleteDir()
+//
+//                 }
+//
+//             }
+//
+//         }
+//
+
 pipeline {
 
-    agent any
+    agent {
+        label 'kubernetes'
+    }
 
     options {
         timestamps()
@@ -12,32 +564,20 @@ pipeline {
                 artifactNumToKeepStr: '10'
             )
         )
+
+        timeout(time: 30, unit: 'MINUTES')
     }
 
     environment {
 
-        // Service Information
         SERVICE_NAME = "intelligence-service"
 
-        // DockerHub Repository
         IMAGE_NAME = "satyamgrao007/lovable-intelligence-service"
-
-        // Kubernetes Namespace
-        NAMESPACE = "lovable-core"
-
-        // SonarQube Installation Name
-        SONARQUBE_SERVER = "SonarQube"
-
-
-       GITOPS_CREDENTIALS = "github-creds"
 
         GITOPS_BRANCH = "main"
 
-         DEPENDENCY_CHECK = "Dependency-Check"
-    }
+        GITOPS_PATH = "backend/intelligence-service/kustomization.yaml"
 
-    tools {
-        jdk 'jdk17'
     }
 
     stages {
@@ -47,7 +587,11 @@ pipeline {
          **************************************************************/
         stage('Checkout Source') {
             steps {
-                checkout scm
+                git(
+                    url: 'https://github.com/ISHADOW007/distributed-lovable.git',
+                    branch: 'main',
+                    credentialsId: 'github-creds'
+                )
             }
         }
 
@@ -64,7 +608,7 @@ pipeline {
         }
 
         /**************************************************************
-         * Verify Build Environment
+         * Verify Environment
          **************************************************************/
         stage('Verify Environment') {
             steps {
@@ -73,24 +617,14 @@ pipeline {
                     java -version
 
                     echo ""
+
                     echo "========== MAVEN =========="
                     ./intelligence-service/mvnw -version
 
                     echo ""
+
                     echo "========== GIT =========="
                     git --version
-
-                    echo ""
-                    echo "========== DOCKER =========="
-                    docker --version
-
-                    echo ""
-                    echo "========== TRIVY =========="
-                    trivy --version
-
-                    echo ""
-                    echo "========== DOCKER CONTAINERS =========="
-                    docker ps
                 '''
             }
         }
@@ -109,7 +643,7 @@ pipeline {
         }
 
         /**************************************************************
-         * Build Service
+         * Build Intelligence Service
          **************************************************************/
         stage('Build Service') {
             steps {
@@ -120,430 +654,159 @@ pipeline {
                 }
             }
         }
-//
-//         stage('Prepare Dependency Check') {
-//             steps {
-//                 sh 'mkdir -p dependency-check-report'
-//             }
-//         }
-
-//         stage('OWASP Dependency Check') {
-//
-//             steps {
-//
-//                dependencyCheck(
-//                    odcInstallation: "${DEPENDENCY_CHECK}",
-//                    additionalArguments: '''
-//                        --scan intelligence-service \
-//                        --format XML \
-//                        --format HTML \
-//                        --out .
-//                    '''
-//                )
-//
-//             }
-//
-//             post {
-//
-//                 always {
-//
-//                     dependencyCheckPublisher(
-//                        pattern: '**/dependency-check-report.xml'
-//                     )
-//
-//                     archiveArtifacts artifacts: 'dependency-check-report/**'
-//
-//                 }
-//
-//             }
-//
-//         }
-        /**************************************************************
-         * SonarQube Analysis
-         **************************************************************/
-        stage('SonarQube Analysis') {
-            steps {
-                dir('intelligence-service') {
-
-                    withSonarQubeEnv("${SONARQUBE_SERVER}") {
-
-                        sh '''
-                            ./mvnw sonar:sonar \
-                              -Dsonar.projectKey=intelligence-service \
-                              -Dsonar.projectName=intelligence-service
-                        '''
-
-                    }
-                }
-            }
-        }
-
-        /**************************************************************
-         * Quality Gate
-         **************************************************************/
-       stage('Quality Gate') {
-           steps {
-               timeout(time: 5, unit: 'MINUTES') {
-                   script {
-                       def qualityGate = waitForQualityGate()
-
-                       echo "Quality Gate Status: ${qualityGate.status}"
-
-                       if (qualityGate.status != 'OK') {
-                           currentBuild.result = 'UNSTABLE'
-                           echo "Quality Gate failed, continuing pipeline..."
-                       }
-                   }
-               }
-           }
-       }
-
-
-
-        /**************************************************************
-         * Trivy Filesystem Scan
-         **************************************************************/
-//         stage('Trivy Filesystem Scan') {
-//
-//             steps {
-//
-//                 dir('intelligence-service') {
-//
-//                     sh '''
-//                         echo "======================================"
-//                         echo "Scanning Source Code"
-//                         echo "======================================"
-//
-//                         trivy fs \
-//                             --scanners vuln,misconfig,secret \
-//                             --severity HIGH,CRITICAL \
-//                             --exit-code 1 \
-//                             .
-//
-//                         echo ""
-//                         echo "Filesystem Scan Passed"
-//                     '''
-//
-//                 }
-//
-//             }
-//
-//         }
-
-         stage('Trivy Filesystem Scan') {
-
-             steps {
-
-                 dir('intelligence-service') {
-
-                     sh '''
-                         echo "======================================"
-                         echo "Scanning Source Code"
-                         echo "======================================"
-
-                         trivy fs \
-                             --scanners vuln,misconfig,secret \
-                             --severity HIGH,CRITICAL \
-                             --exit-code 0 \
-                             .
-
-                         echo ""
-                         echo "Filesystem Scan Completed"
-                     '''
-
-                 }
-
-             }
-
-         }
-
-                /**************************************************************
-                 * Build Docker Image (Local)
-                 **************************************************************/
-                stage('Build Docker Image') {
-
-                    steps {
-
-                        dir('intelligence-service') {
-
-                            sh '''
-                                echo "======================================"
-                                echo "Building Docker Image"
-                                echo "======================================"
-
-                                ./mvnw compile jib:dockerBuild \
-                                  -DskipTests \
-                                  -Djib.to.image=${IMAGE_NAME}:${BUILD_NUMBER}
-
-                                docker images | grep ${SERVICE_NAME}
-
-                                echo ""
-                                echo "Docker Image Built Successfully"
-                            '''
-
-                        }
-
-                    }
-
-                }
-
-                /**************************************************************
-                 * Trivy Docker Image Scan
-                 **************************************************************/
-//                 stage('Trivy Docker Image Scan') {
-//
-//                     steps {
-//
-//                         sh '''
-//                             echo "======================================"
-//                             echo "Scanning Docker Image"
-//                             echo "======================================"
-//
-//                             trivy image \
-//                                 --severity HIGH,CRITICAL \
-//                                 --exit-code 1 \
-//                                 ${IMAGE_NAME}:${BUILD_NUMBER}
-//
-//                             echo ""
-//                             echo "Docker Image Scan Passed"
-//                         '''
-//
-//                     }
-//
-//                 }
 
-               stage('Trivy Docker Image Scan') {
-
-                   steps {
-
-                       sh '''
-                           echo "======================================"
-                           echo "Scanning Docker Image"
-                           echo "======================================"
+          /**************************************************************
+           * Build & Push Docker Image (Jib)
+           **************************************************************/
+          stage('Build & Push Docker Image') {
 
-                           trivy image \
-                               --timeout 15m \
-                               --scanners vuln \
-                               --severity HIGH,CRITICAL \
-                               --format json \
-                               --output trivy-image-report.json \
-                               --exit-code 0 \
-                               ${IMAGE_NAME}:${BUILD_NUMBER}
-
-                           echo ""
-                           echo "Docker Image Scan Completed"
-                       '''
-
-                   }
+              steps {
 
-                   post {
-                       always {
-                           archiveArtifacts artifacts: 'trivy-image-report.json'
-                       }
-                   }
+                  dir('intelligence-service') {
 
-               }
+                      withCredentials([
+                          usernamePassword(
+                              credentialsId: 'dockerhub-creds',
+                              usernameVariable: 'DOCKER_USERNAME',
+                              passwordVariable: 'DOCKER_PASSWORD'
+                          )
+                      ]) {
 
-                /**************************************************************
-                 * Docker Login
-                 **************************************************************/
-                stage('Docker Login') {
+                          sh """
+                          echo "======================================"
+                          echo "Building & Pushing Docker Image"
+                          echo "======================================"
 
-                    steps {
+                          ./mvnw compile jib:build \
+                            -DskipTests \
+                            -Djib.to.image=${IMAGE_NAME}:${BUILD_NUMBER} \
+                            -Djib.to.auth.username=${DOCKER_USERNAME} \
+                            -Djib.to.auth.password=${DOCKER_PASSWORD}
 
-                        withCredentials([
-                            usernamePassword(
-                                credentialsId: 'dockerhub-creds',
-                                usernameVariable: 'DOCKER_USERNAME',
-                                passwordVariable: 'DOCKER_PASSWORD'
-                            )
-                        ]) {
+                          ./mvnw compile jib:build \
+                            -DskipTests \
+                            -Djib.to.image=${IMAGE_NAME}:latest \
+                            -Djib.to.auth.username=${DOCKER_USERNAME} \
+                            -Djib.to.auth.password=${DOCKER_PASSWORD}
 
-                            sh '''
-                                echo "$DOCKER_PASSWORD" | docker login \
-                                    -u "$DOCKER_USERNAME" \
-                                    --password-stdin
-                            '''
+                          echo ""
+                          echo "Docker Images Successfully Pushed"
+                          """
 
-                        }
+                      }
 
-                    }
+                  }
 
-                }
+              }
 
-                /**************************************************************
-                 * Push Docker Image
-                 **************************************************************/
-               stage('Push Docker Image') {
+          }
 
-                   steps {
+          /**************************************************************
+           * Update GitOps Repository
+           **************************************************************/
+          stage('Update GitOps Repository') {
 
-                       retry(3) {
+              steps {
 
-                           sh '''
-                               echo "======================================"
-                               echo "Pushing Docker Image"
-                               echo "======================================"
+                  withCredentials([
+                      usernamePassword(
+                          credentialsId: 'gitops-creds',
+                          usernameVariable: 'GITOPS_USERNAME',
+                          passwordVariable: 'GITOPS_TOKEN'
+                      )
+                  ]) {
 
-                               echo ""
-                               echo "Docker Version"
-                               docker version
+                      sh """
 
-                               echo ""
-                               echo "Docker Info"
-                               docker info
+                      echo "======================================"
+                      echo "Updating GitOps Repository"
+                      echo "======================================"
 
-                               echo ""
-                               echo "Local Images"
-                               docker images | grep lovable-intelligence-service || true
+                      rm -rf gitops
 
-                               docker push ${IMAGE_NAME}:${BUILD_NUMBER}
+                      git clone https://${GITOPS_USERNAME}:${GITOPS_TOKEN}@github.com/ISHADOW007/lovable-gitops.git gitops
 
-                               docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${IMAGE_NAME}:latest
+                      cd gitops
 
-                               docker push ${IMAGE_NAME}:latest
+                      git checkout ${GITOPS_BRANCH}
 
-                               echo ""
-                               echo "Docker Image Successfully Pushed"
-                           '''
-                       }
-                   }
-               }
+                      sed -i 's/newTag:.*/newTag: "${BUILD_NUMBER}"/' ${GITOPS_PATH}
 
+                      echo ""
+                      echo "Updated kustomization.yaml"
 
-               /**************************************************************
-                * Update GitOps Repository
-                **************************************************************/
-               stage('Update GitOps Repository') {
+                      cat ${GITOPS_PATH}
 
-                   steps {
+                      git config user.name "Jenkins"
+                      git config user.email "jenkins@lovable.com"
 
-                       withCredentials([
-                           usernamePassword(
-                               credentialsId: "${GITOPS_CREDENTIALS}",
-                               usernameVariable: 'GITHUB_USERNAME',
-                               passwordVariable: 'GITHUB_TOKEN'
-                           )
-                       ]) {
+                      git add .
 
-                           sh '''
-                               echo "======================================"
-                               echo "Updating GitOps Repository"
-                               echo "======================================"
+                      if ! git diff --cached --quiet
+                      then
+                          git commit -m "Update intelligence-service image to ${BUILD_NUMBER}"
+                          git push origin ${GITOPS_BRANCH}
+                      else
+                          echo "No GitOps changes."
+                      fi
 
-                               rm -rf gitops
+                      """
 
-                               git clone https://${GITHUB_USERNAME}:${GITHUB_TOKEN}@github.com/ISHADOW007/lovable-gitops.git gitops
+                  }
 
-                               cd gitops
+              }
 
-                               git checkout ${GITOPS_BRANCH}
+          }
 
-                               echo ""
-                               echo "Updating image tag..."
+      }
 
-                               sed -i "s/newTag:.*/newTag: \\"${BUILD_NUMBER}\\"/" backend/intelligence-service/kustomization.yaml
 
-                               echo ""
-                               echo "Updated kustomization.yaml"
+          post {
 
-                               cat backend/intelligence-service/kustomization.yaml
+              success {
 
-                               git config user.email "jenkins@lovable.com"
-                               git config user.name "Jenkins"
+                  echo """
 
-                               git add .
+      ==========================================================
 
-                               git diff --cached --quiet || git commit -m "Update intelligence-service image to ${BUILD_NUMBER}"
+                INTELLIGENCE SERVICE BUILD SUCCESSFUL
 
-                               git push origin ${GITOPS_BRANCH}
+      ==========================================================
 
-                               echo ""
-                               echo "GitOps Repository Updated Successfully"
+      Service : ${SERVICE_NAME}
 
-                           '''
-                       }
-                   }
-               }
+      Image   : ${IMAGE_NAME}:${BUILD_NUMBER}
 
-                /**************************************************************
-                 * Deploy to Kubernetes
-                 **************************************************************/
+      ==========================================================
 
-                /*
-                stage('Deploy to Kubernetes') {
+      """
 
-                    steps {
+              }
 
-                        sh """
+              failure {
 
-                            kubectl set image deployment/${SERVICE_NAME} \
-                                ${SERVICE_NAME}=${IMAGE_NAME}:${BUILD_NUMBER} \
-                                -n ${NAMESPACE}
+                  echo """
 
-                            kubectl rollout status deployment/${SERVICE_NAME} \
-                                -n ${NAMESPACE}
+      ==========================================================
 
-                        """
+                  INTELLIGENCE SERVICE BUILD FAILED
 
-                    }
+      ==========================================================
 
-                }
-                */
+      Please check the Jenkins Console Output.
 
-            }
+      ==========================================================
 
-            post {
+      """
 
-                success {
+              }
 
-                    echo """
+              always {
 
-        ==========================================================
+                  cleanWs()
 
-                        BUILD SUCCESSFUL
+              }
 
-        ==========================================================
+          }
 
-        Service : ${SERVICE_NAME}
-
-        Image   : ${IMAGE_NAME}:${BUILD_NUMBER}
-
-        ==========================================================
-
-        """
-
-                }
-
-                failure {
-
-                    echo """
-
-        ==========================================================
-
-                         BUILD FAILED
-
-        ==========================================================
-
-        Please check the Jenkins console output.
-
-        ==========================================================
-
-        """
-
-                }
-
-                always {
-
-                    sh '''
-                        docker logout || true
-                    '''
-
-                    deleteDir()
-
-                }
-
-            }
-
-        }
-
+      }

@@ -20,6 +20,7 @@ public class CorsConfig {
 
         corsConfig.setAllowedOrigins(Arrays.asList(
                 "http://lovable.localdev.me",
+                "http://lovable.snapcart.dev",
                 "http://localhost:5173",
                 "http://localhost:3000"
 
